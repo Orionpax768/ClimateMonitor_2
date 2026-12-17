@@ -1,0 +1,167 @@
+﻿<Window x:Class="ClimateMonitor.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:ClimateMonitor"
+        mc:Ignorable="d"
+       Title="Климат — мониторинг среды" Height="760" Width="1180"
+        Background="#F8FAFC" WindowStartupLocation="CenterScreen">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Верхняя панель навигации и подключения -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Background="#0D9488" CornerRadius="6" Padding="8,4" Margin="0,0,10,0">
+                    <TextBlock Text="Климат" Foreground="White" FontWeight="Bold" FontSize="16"/>
+                </Border>
+                <TextBlock Text="Мониторинг и история" Foreground="#0D9488" FontWeight="Bold" FontSize="15" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <ComboBox x:Name="PortBox" Width="110" Margin="0,0,8,0" VerticalContentAlignment="Center"/>
+                <Button x:Name="ConnectBtn" Content="Подключить" Click="ConnectBtn_Click"
+                        Background="#0D9488" Foreground="White" Padding="12,5" BorderThickness="0"/>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Заголовок объекта и системные часы -->
+        <DockPanel Grid.Row="1" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="ЛАБОРАТОРИЯ 01 • Датчик DHT11 (Pin 2)" Foreground="#94A3B8" FontSize="11" FontWeight="Bold"/>
+                <TextBlock Text="Микроклимат помещения" FontSize="22" FontWeight="Bold" Foreground="#0F172A"/>
+            </StackPanel>
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock x:Name="ClockText" Text="14:30:00" FontSize="18" FontWeight="Bold" HorizontalAlignment="Right" Foreground="#1E293B"/>
+                <TextBlock x:Name="DateText" Text="17 декабря 2026" FontSize="12" Foreground="#64748B" HorizontalAlignment="Right"/>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Баннер статуса и аварийной индикации -->
+        <Border x:Name="StatusBanner" Grid.Row="2" Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+            <DockPanel>
+                <StackPanel>
+                    <TextBlock x:Name="StatusTitle" Text="Штатный режим — все показатели в норме" FontWeight="Bold" FontSize="15" Foreground="#065F46"/>
+                    <TextBlock x:Name="StatusSubtitle" Text="Датчик подключён. Температура и влажность находятся в заданных пределах." FontSize="13" Foreground="#047857" Margin="0,2,0,0"/>
+                </StackPanel>
+                <Button x:Name="StatusBadgeBtn" Content="СИСТЕМА ОНЛАЙН" Click="RetryBtn_Click" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Background="#D1FAE5" Foreground="#065F46" FontWeight="Bold" Padding="12,6" BorderThickness="0"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Карточка текущих показателей -->
+        <Border Grid.Row="3" Background="White" CornerRadius="8" BorderBrush="#E2E8F0" BorderThickness="1" Padding="15" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="20"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <DockPanel Grid.Column="0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Температура среды" FontWeight="Bold" FontSize="14" Foreground="#1E293B"/>
+                        <TextBlock x:Name="TempStatusLabel" Text="В пределах нормы (18–30 °C)" FontSize="12" Foreground="#0D9488"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="TempValueText" Text="27,1" FontSize="36" FontWeight="Bold" Foreground="#0D9488"/>
+                        <TextBlock Text=" °C" FontSize="18" FontWeight="Bold" Foreground="#0D9488" VerticalAlignment="Bottom" Margin="0,0,0,6"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <Border Grid.Column="1" Width="1" Background="#E2E8F0" HorizontalAlignment="Center"/>
+
+                <DockPanel Grid.Column="2">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Влажность воздуха" FontWeight="Bold" FontSize="14" Foreground="#1E293B"/>
+                        <TextBlock x:Name="HumidStatusLabel" Text="В пределах нормы" FontSize="12" Foreground="#2563EB"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="HumidValueText" Text="63,0" FontSize="36" FontWeight="Bold" Foreground="#2563EB"/>
+                        <TextBlock Text=" %" FontSize="18" FontWeight="Bold" Foreground="#2563EB" VerticalAlignment="Bottom" Margin="0,0,0,6"/>
+                    </StackPanel>
+                </DockPanel>
+            </Grid>
+        </Border>
+
+        <!-- Графики и журнал событий -->
+        <Grid Grid.Row="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.2*"/>
+                <ColumnDefinition Width="15"/>
+                <ColumnDefinition Width="1*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Левая часть: Графики -->
+            <Border Grid.Column="0" Background="White" CornerRadius="8" BorderBrush="#E2E8F0" BorderThickness="1" Padding="15">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="10"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="Графики микроклимата (30 измерений)" FontWeight="Bold" FontSize="14" Foreground="#1E293B" Margin="0,0,0,10"/>
+
+                    <Border Grid.Row="1" Background="#F8FAFC" CornerRadius="6" Padding="10">
+                        <Grid>
+                            <TextBlock Text="Температура, °C (порог 30°C)" FontSize="11" Foreground="#64748B"/>
+                            <Canvas x:Name="TempCanvas" ClipToBounds="True" Margin="0,18,0,0">
+                                <Polyline x:Name="TempPolyline" Stroke="#0D9488" StrokeThickness="2.5"/>
+                            </Canvas>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="3" Background="#F8FAFC" CornerRadius="6" Padding="10">
+                        <Grid>
+                            <TextBlock Text="Влажность, %" FontSize="11" Foreground="#64748B"/>
+                            <Canvas x:Name="HumidCanvas" ClipToBounds="True" Margin="0,18,0,0">
+                                <Polyline x:Name="HumidPolyline" Stroke="#2563EB" StrokeThickness="2.5"/>
+                            </Canvas>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Правая часть: Журнал событий -->
+            <Border Grid.Column="2" Background="White" CornerRadius="8" BorderBrush="#E2E8F0" BorderThickness="1" Padding="15">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <TextBlock Text="История микроклимата" FontWeight="Bold" FontSize="14" Foreground="#1E293B"/>
+                        <TextBlock Text="Всего записей: 30" FontSize="12" Foreground="#64748B" HorizontalAlignment="Right"/>
+                    </DockPanel>
+
+                    <ListBox x:Name="HistoryListBox" Grid.Row="1" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,2">
+                                    <Ellipse Width="7" Height="7" Fill="{Binding DotColor}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Time}" Foreground="#94A3B8" FontSize="12" Margin="0,0,8,0"/>
+                                    <TextBlock Text="{Binding Message}" Foreground="#334155" FontSize="12" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Нижняя строка состояния -->
+        <TextBlock x:Name="FooterStatusText" Grid.Row="5" Margin="0,12,0,0"
+                   Text="• Данные синхронизированы • обновление каждую секунду" FontSize="12" Foreground="#0D9488"/>
+    </Grid>
+</Window>
