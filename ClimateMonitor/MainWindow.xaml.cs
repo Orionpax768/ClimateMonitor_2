@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO.Ports;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -21,6 +23,7 @@ namespace ClimateMonitor
     public partial class MainWindow : Window
     {
         private SerialPort _serialPort;
+        private CancellationTokenSource _cts;
         private readonly DispatcherTimer _timer;
         private DateTime _lastDataReceived = DateTime.Now;
         private double _lastValidTemp = 27.1;
@@ -47,34 +50,31 @@ namespace ClimateMonitor
 
         private void RefreshPorts()
         {
+            string current = PortBox.SelectedItem?.ToString();
             string[] ports = SerialPort.GetPortNames();
             PortBox.ItemsSource = ports;
+
             if (ports.Length > 0)
-                PortBox.SelectedIndex = 0;
+            {
+                if (current != null && Array.IndexOf(ports, current) >= 0)
+                    PortBox.SelectedItem = current;
+                else
+                    PortBox.SelectedIndex = ports.Length - 1; // Обычно Arduino имеет последний номер COM-порта
+            }
         }
 
         private void SeedInitial30Records()
         {
             double?[] temps = {
-                26.5, 26.8, 27.0, 27.1, 26.9, 27.2,
-                null,
-                27.5, 28.4, 29.5,
-                31.2, 33.4, 35.8, 38.6, 37.9, 36.1, 34.0, 32.5, 30.8,
-                null,
-                29.1, 28.2, 27.6, 27.3, 27.0,
-                null,
-                26.8, 27.0, 27.1, 27.1
+                26.5, 26.8, 27.0, 27.1, 26.9, 27.2, null,
+                27.5, 28.4, 29.5, 31.2, 33.4, 35.8, 38.6, 37.9, 36.1, 34.0, 32.5, 30.8, null,
+                29.1, 28.2, 27.6, 27.3, 27.0, null, 26.8, 27.0, 27.1, 27.1
             };
 
             double[] humids = {
-                62.0, 62.5, 63.0, 63.0, 62.8, 63.2,
-                63.2,
-                63.5, 61.0, 59.0,
-                55.0, 50.0, 44.0, 38.0, 39.0, 42.0, 46.0, 51.0, 56.0,
-                56.0,
-                60.0, 61.5, 62.5, 63.0, 63.0,
-                63.0,
-                62.8, 63.0, 63.0, 63.0
+                62.0, 62.5, 63.0, 63.0, 62.8, 63.2, 63.2,
+                63.5, 61.0, 59.0, 55.0, 50.0, 44.0, 38.0, 39.0, 42.0, 46.0, 51.0, 56.0, 56.0,
+                60.0, 61.5, 62.5, 63.0, 63.0, 63.0, 62.8, 63.0, 63.0, 63.0
             };
 
             DateTime baseTime = DateTime.Now.AddMinutes(-30);
@@ -124,54 +124,124 @@ namespace ClimateMonitor
 
         private void ConnectBtn_Click(object sender, RoutedEventArgs e)
         {
+            RefreshPorts();
+
             if (PortBox.SelectedItem == null)
             {
-                RefreshPorts();
-                if (PortBox.SelectedItem == null)
-                {
-                    MessageBox.Show("COM-порты не найдены. Проверьте подключение Arduino по USB.");
-                    return;
-                }
+                MessageBox.Show("COM-порты не найдены! Убедитесь, что кабель Arduino вставлен в USB и закрыт Монитор порта в Arduino IDE.");
+                return;
             }
+
+            string portName = PortBox.SelectedItem.ToString();
 
             try
             {
                 CloseSerialPort();
 
-                _serialPort = new SerialPort(PortBox.SelectedItem.ToString(), 9600, Parity.None, 8, StopBits.One)
+                _serialPort = new SerialPort(portName, 9600, Parity.None, 8, StopBits.One)
                 {
-                    ReadTimeout = 1000,
-                    WriteTimeout = 1000,
-                    NewLine = "\n",
-                    DtrEnable = true, // Важно для стабилизации связи с Arduino Uno / CH340
-                    RtsEnable = true
+                    ReadTimeout = 500,
+                    WriteTimeout = 500,
+                    DtrEnable = false, // Отключаем принудительный сброс платы при открытии порта
+                    RtsEnable = false
                 };
 
-                _serialPort.DataReceived += SerialPort_DataReceived;
                 _serialPort.Open();
-                _serialPort.DiscardInBuffer(); // Очистка мусора в буфере при старте
+                _serialPort.DiscardInBuffer();
 
                 _isConnected = true;
-                _lastDataReceived = DateTime.Now;
+                // Даём плате 5 секунд запаса на старт и первый замер
+                _lastDataReceived = DateTime.Now.AddSeconds(3);
                 ConnectBtn.Content = "Подключено";
-                AddLogRecord(DateTime.Now.ToString("HH:mm:ss"), $"Подключено к {PortBox.SelectedItem}", "#0D9488");
+                AddLogRecord(DateTime.Now.ToString("HH:mm:ss"), $"Порт {portName} открыт, ожидание данных...", "#0D9488");
+
+                // Запускаем надёжный фоновый поток чтения вместо капризного DataReceived
+                _cts = new CancellationTokenSource();
+                Task.Run(() => ReadPortLoop(_cts.Token));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                MessageBox.Show($"Порт {portName} занят! Закройте Arduino IDE (Монитор порта) и нажмите «Подключить» снова.");
             }
             catch (Exception ex)
             {
                 _isConnected = false;
                 ConnectBtn.Content = "Подключить";
-                MessageBox.Show("Ошибка открытия порта: " + ex.Message);
+                MessageBox.Show($"Ошибка подключения к {portName}: {ex.Message}");
                 ApplyErrorState();
+            }
+        }
+
+        private void ReadPortLoop(CancellationToken token)
+        {
+            string buffer = "";
+
+            while (!token.IsCancellationRequested && _serialPort != null && _serialPort.IsOpen)
+            {
+                try
+                {
+                    // Читаем все доступные байты из порта
+                    string chunk = _serialPort.ReadExisting();
+                    if (!string.IsNullOrEmpty(chunk))
+                    {
+                        buffer += chunk;
+                        int newLineIdx;
+                        while ((newLineIdx = buffer.IndexOf('\n')) >= 0)
+                        {
+                            string line = buffer.Substring(0, newLineIdx).Trim();
+                            buffer = buffer.Substring(newLineIdx + 1);
+
+                            if (!string.IsNullOrWhiteSpace(line))
+                            {
+                                Dispatcher.BeginInvoke(new Action(() => HandleIncomingLine(line)));
+                            }
+                        }
+                    }
+                    Thread.Sleep(100);
+                }
+                catch
+                {
+                    Thread.Sleep(200);
+                }
+            }
+        }
+
+        private void HandleIncomingLine(string line)
+        {
+            if (!IsLoaded) return;
+
+            if (line.Equals("ERROR", StringComparison.OrdinalIgnoreCase))
+            {
+                _lastDataReceived = DateTime.Now;
+                ApplyErrorState();
+                return;
+            }
+
+            // Очищаем строку от любых букв (поддержка "27.1;63.0", "T:27.1;H:63.0", "27.10;63.00")
+            string clean = line.Replace("T:", "").Replace("H:", "").Replace("Temp:", "").Replace("Hum:", "").Replace(",", ".");
+            string[] parts = clean.Split(';');
+
+            if (parts.Length == 2 &&
+                double.TryParse(parts[0].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double temp) &&
+                double.TryParse(parts[1].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double humid))
+            {
+                _lastDataReceived = DateTime.Now;
+                ProcessSensorData(temp, humid);
             }
         }
 
         private void CloseSerialPort()
         {
+            if (_cts != null)
+            {
+                _cts.Cancel();
+                _cts = null;
+            }
+
             if (_serialPort != null)
             {
                 try
                 {
-                    _serialPort.DataReceived -= SerialPort_DataReceived;
                     if (_serialPort.IsOpen)
                         _serialPort.Close();
                     _serialPort.Dispose();
@@ -184,54 +254,13 @@ namespace ClimateMonitor
             }
         }
 
-        private void SerialPort_DataReceived(object sender, SerialDataReceivedEventArgs e)
-        {
-            if (_serialPort == null || !_serialPort.IsOpen) return;
-
-            try
-            {
-                string rawLine = _serialPort.ReadLine();
-                if (String.IsNullOrWhiteSpace(rawLine)) return;
-
-                string line = rawLine.Trim();
-
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (!IsLoaded) return;
-
-                    if (line.Equals("ERROR", StringComparison.OrdinalIgnoreCase))
-                    {
-                        _lastDataReceived = DateTime.Now;
-                        ApplyErrorState();
-                        return;
-                    }
-
-                    // Поддержка форматов "27.1;63.0" и "T:27.1;H:63.0"
-                    string cleanLine = line.Replace("T:", "").Replace("H:", "").Replace(",", ".");
-                    string[] parts = cleanLine.Split(';');
-
-                    if (parts.Length == 2 &&
-                        double.TryParse(parts[0].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double temp) &&
-                        double.TryParse(parts[1].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double humid))
-                    {
-                        _lastDataReceived = DateTime.Now;
-                        ProcessSensorData(temp, humid);
-                    }
-                }));
-            }
-            catch
-            {
-                // Игнорируем обрывки пакетов и таймауты чтения, чтобы программа не падала
-            }
-        }
-
         private void Timer_Tick(object sender, EventArgs e)
         {
             ClockText.Text = DateTime.Now.ToString("HH:mm:ss");
             DateText.Text = DateTime.Now.ToString("dd MMMM yyyy • dddd");
 
-            // Если нет данных от платы больше 4 секунд (с учётом паузы 2 сек в Arduino)
-            if (_isConnected && (DateTime.Now - _lastDataReceived).TotalSeconds > 4)
+            // Проверяем обрыв связи только если прошло больше 6 секунд с последнего пакета
+            if (_isConnected && (DateTime.Now - _lastDataReceived).TotalSeconds > 6)
             {
                 _isConnected = false;
                 ConnectBtn.Content = "Подключить";
