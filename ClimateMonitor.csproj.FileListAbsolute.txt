@@ -1,0 +1,15 @@
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\bin\Debug\ClimateMonitor.exe.config
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\bin\Debug\ClimateMonitor.exe
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\bin\Debug\ClimateMonitor.pdb
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\obj\Debug\ClimateMonitor.csproj.AssemblyReference.cache
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\obj\Debug\MainWindow.g.cs
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\obj\Debug\App.g.cs
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\obj\Debug\ClimateMonitor_MarkupCompile.cache
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\obj\Debug\ClimateMonitor_MarkupCompile.lref
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\obj\Debug\MainWindow.baml
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\obj\Debug\ClimateMonitor.g.resources
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\obj\Debug\ClimateMonitor.Properties.Resources.resources
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\obj\Debug\ClimateMonitor.csproj.GenerateResource.cache
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\obj\Debug\ClimateMonitor.csproj.CoreCompileInputs.cache
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\obj\Debug\ClimateMonitor.exe
+D:\Users\1213-13\Documents\2-ИСП\Дисциплина\Лукьянов\ClimateMonitor\obj\Debug\ClimateMonitor.pdb
